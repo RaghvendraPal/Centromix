@@ -1,0 +1,18 @@
+sequenceDiagram
+    actor A as Admin
+    participant UI as Issues or Meetings page
+    participant API as FastAPI /api/jira, /api/meetings
+    participant M as MCP manager
+    participant X as Jira or Webex Meetings server
+    A->>UI: open the page
+    UI->>API: issues (view, email, search) or upcoming and past meetings
+    API->>M: find a connected integration that has the right tool
+    M->>X: jira_search or webex-list-meetings
+    X-->>API: raw result (rich text, odd date formats)
+    API->>API: normalise: readable text, ISO times, newest first
+    API-->>UI: cards: status, due date, team, people, text, comments
+    A->>UI: comment on an issue
+    UI->>API: POST comment (confirm true)
+    API->>X: jira_add_comment
+    API-->>UI: the refreshed issue
+    Note over UI,API: Meetings: participants and the AI summary of a past meeting load only on request. There is no accept or decline: the server has no such tool.

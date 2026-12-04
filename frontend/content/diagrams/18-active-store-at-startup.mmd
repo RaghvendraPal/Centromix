@@ -1,0 +1,16 @@
+flowchart TD
+    A["API starts"] --> B{"selection saved?"}
+    B -->|yes| C["use saved store + saved config"]
+    B -->|no, fresh or older install| D{"credentials already in the built-in store?"}
+    D -->|yes| E["keep built-in store"]
+    D -->|no| F["use DEFAULT_CREDENTIAL_STORE (vault)"]
+    C --> G["resolve fields: saved, env, default"]
+    E --> G
+    F --> G
+    G --> H{"store can be built?"}
+    H -->|yes| I["active"]
+    H -->|no, e.g. no token| J["fall back to built-in, log, do not persist"]
+    I --> K{"selection was not saved?"}
+    K -->|yes| L["persist the choice once<br/>(empty config: keeps following env)"]
+    K -->|no| M["done"]
+    L --> M

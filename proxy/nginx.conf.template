@@ -1,0 +1,73 @@
+# TLS entry point for the whole stack (nginx). One origin: /api/* -> API, everything else -> Streamlit UI.
+# The official nginx image runs envsubst on this template at start, so ${PUBLIC_HOST}, ${HTTPS_PORT} and
+# ${HSTS_MAX_AGE} come from the container environment. nginx's own variables ($host, $uri, ...) are untouched.
+# Certificates come from scripts/gen-certs.sh (local CA) or your own: replace certs/server/server.{crt,key}.
+
+map $http_upgrade $connection_upgrade {      # websocket support (Streamlit uses /_stcore/stream)
+    default upgrade;
+    ''      close;
+}
+
+# Re-resolve api/ui through Docker's DNS so redeploying a container (new IP) does not cause 502s.
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+server {
+    listen 80;
+    server_name _;
+    server_tokens off;
+    return 301 https://${PUBLIC_HOST}:${HTTPS_PORT}$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name _;
+    server_tokens off;
+
+    ssl_certificate         /certs/server.crt;
+    ssl_certificate_key     /certs/server.key;
+    ssl_protocols           TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache       shared:SSL:10m;
+    ssl_session_timeout     1d;
+    ssl_session_tickets     off;
+
+    client_max_body_size    10m;
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript image/svg+xml;
+
+    # HSTS is off (max-age=0) by default because HSTS on "localhost" would affect every local app in your browser.
+    # Set HSTS_MAX_AGE=31536000 in .env when you deploy on a real domain.
+    add_header Strict-Transport-Security "max-age=${HSTS_MAX_AGE}" always;
+    add_header X-Content-Type-Options    "nosniff" always;
+    add_header Referrer-Policy           "strict-origin-when-cross-origin" always;
+    add_header X-Frame-Options           "SAMEORIGIN" always;
+
+    # API: /api/*, health check, and the OpenAPI docs
+    location ~ ^/(api/|healthz$|docs|openapi\.json$|redoc$) {
+        set $api_upstream http://api:8000;
+        proxy_pass $api_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;      # summaries can take a while
+    }
+
+    # Everything else: the Streamlit UI (including its websocket)
+    location / {
+        set $ui_upstream http://ui:8501;
+        proxy_pass $ui_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade           $http_upgrade;
+        proxy_set_header Connection        $connection_upgrade;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 86400s;    # long-lived websocket
+        proxy_buffering off;
+    }
+}

@@ -1,0 +1,189 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="avatar.css">
+<style>
+:root{--navy:#0D274D;--blue:#049FD9;--line:#D5DEEA;--ink:#14233A;--muted:#6B7B90}
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;font-size:14px;color:var(--ink)}
+#root{display:flex;flex-direction:column;align-items:flex-end;gap:10px;padding:2px}
+#orb{position:relative;width:56px;height:56px;border-radius:50%;border:0;cursor:pointer;color:#fff;background:linear-gradient(135deg,#049FD9,#0B5FD6 60%,#0D274D);box-shadow:0 4px 14px rgba(13,39,77,.35);display:flex;align-items:center;justify-content:center;padding:0}
+#orb:focus-visible{outline:3px solid #7fdcf5}
+#orb .mini{width:46px;height:46px;display:block}
+#orb{background:radial-gradient(circle at 35% 28%,#1f4f86,#0D274D 75%)}
+#stage{display:flex;flex-direction:column;align-items:center;padding:.6rem 0 .1rem;background:linear-gradient(#F4F8FD,#fff)}
+#avatar{width:96px;height:96px}
+#avatar.pop{animation:pop .5s cubic-bezier(.2,1.7,.4,1)}
+@keyframes pop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
+#moodline{min-height:1.2em;font-size:.76rem;color:var(--muted);margin-top:.15rem}
+.gal{display:grid;grid-template-columns:repeat(5,120px);gap:10px;padding:10px;background:#fff}
+.gal div{text-align:center;font-size:.75rem;color:#35507A}.gal .a{width:110px;height:110px;margin:0 auto;background:#F4F8FD;border-radius:12px}
+#orb .dot{position:absolute;right:3px;top:3px;width:12px;height:12px;border-radius:50%;background:#9AA7B8;border:2px solid #fff}
+.s-idle #orb .dot{background:#2BB673}.s-denied #orb .dot,.s-unsupported #orb .dot{background:#CF2030}
+.s-listening #orb,.s-greeting #orb{animation:ring 1.2s ease-out infinite}
+.s-speaking #orb{animation:ring 1.6s ease-out infinite}
+
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(4,159,217,.55),0 4px 14px rgba(13,39,77,.35)}100%{box-shadow:0 0 0 18px rgba(4,159,217,0),0 4px 14px rgba(13,39,77,.35)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+#panel{width:340px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 36px rgba(13,39,77,.28);overflow:hidden;display:none;flex-direction:column}
+.open #panel{display:flex}
+.head{display:flex;align-items:center;gap:.6rem;padding:.65rem .85rem;background:var(--navy);color:#fff}
+.head b{font-size:1rem;letter-spacing:.02em}.head .st{flex:1;font-size:.78rem;color:#9FB4CE}
+.head button{background:transparent;border:0;color:#cfe0f3;font-size:1.2rem;cursor:pointer;line-height:1;padding:.1rem .3rem}
+#body{padding:.7rem .85rem;max-height:160px;min-height:64px;overflow-y:auto}
+.msg{margin:0 0 .55rem;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.msg small{display:block;font-size:.66rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:.1rem}
+.msg.me{color:#35507A}.msg.remi{color:var(--ink)}
+#heard{color:#35507A;font-size:.88rem;margin-bottom:.3rem;word-break:break-word}
+#live{min-height:1.3em;color:var(--blue);font-style:italic;font-size:.88rem}
+#note{color:var(--muted);font-size:.8rem;min-height:1.1em;padding:0 .85rem}
+.wave{display:none;gap:3px;align-items:flex-end;height:16px;margin:.1rem 0 .4rem}
+.s-listening .wave,.s-greeting .wave,.s-speaking .wave{display:flex}
+.wave i{width:4px;background:var(--blue);border-radius:2px;animation:bar 0.9s ease-in-out infinite}
+.wave i:nth-child(2){animation-delay:.12s}.wave i:nth-child(3){animation-delay:.24s}.wave i:nth-child(4){animation-delay:.36s}.wave i:nth-child(5){animation-delay:.48s}
+@keyframes bar{0%,100%{height:4px}50%{height:16px}}
+.row{display:flex;gap:.45rem;padding:.55rem .85rem;border-top:1px solid #EEF2F7;align-items:center}
+.row input[type=text]{flex:1;border:1px solid var(--line);border-radius:6px;padding:.4rem .55rem;font-size:.85rem;min-width:0}
+button.b{background:var(--blue);color:#fff;border:0;border-radius:6px;padding:.4rem .8rem;font-weight:600;font-size:.82rem;cursor:pointer}
+button.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button[hidden]{display:none}
+label.sw{display:flex;align-items:center;gap:.45rem;font-size:.84rem;cursor:pointer;flex:1}
+.row.end{justify-content:flex-end;border-top:0;padding-top:0}
+.fine{padding:.2rem .85rem .6rem;color:#8A97A8;font-size:.7rem;line-height:1.35}
+</style></head>
+<body><div id="root" class="s-off">
+  <div id="panel" role="dialog" aria-label="Remi voice assistant">
+    <div class="head"><b>Remi</b><span class="st" id="st">Listening is off</span><button id="x" title="Close" aria-label="Close">&times;</button></div>
+    <div id="stage"><div id="avatar" aria-hidden="true"></div><div id="moodline"></div></div>
+    <div id="body"><div id="heard"></div><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div id="live"></div></div>
+    <div id="note"></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="mic"> Listen for &ldquo;Hey Remi&rdquo;</label></div>
+    <div class="row end"><button class="b alt" id="stop" hidden>Stop</button><button class="b alt" id="open">Open AI Assistant</button></div>
+    <div class="fine" id="fine">Speech is recognised on this device and is never sent to Google, Microsoft or any other service. Your questions and the answers appear in the AI Assistant chat.</div>
+  </div>
+  <button id="orb" title="Remi: click to talk" aria-label="Remi voice assistant"><span class="dot"></span><span class="mini" id="mini"></span></button>
+</div>
+<script src="core.js"></script>
+<script src="avatar.js"></script>
+<script src="offline.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var root = $('root');
+  var args = { name: '', lang: 'en-US', speak: null };
+  var autoOpened = false; var closeTimer = null; var lastSpeakId = null;
+  var LABEL = { off: 'Listening is off', unsupported: 'Voice listening is not set up (it needs the on-device speech model). You can still type', denied: 'The microphone is blocked: allow it in the browser',
+    idle: 'Say “Hey Remi”', greeting: 'Hello…', listening: 'Listening…', thinking: 'Thinking…', speaking: 'Speaking…', replied: 'Answered' };
+
+  function send(type, data) { window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, data), '*'); }
+  function value(v) { send('streamlit:setComponentValue', { value: v, dataType: 'json' }); }
+  function resize() {
+    var open = root.classList.contains('open');
+    var w = open ? 346 : 62; var h = Math.ceil(root.getBoundingClientRect().height) + 6;
+    try { window.frameElement.style.width = w + 'px'; } catch (e) { /* cross-origin: the page keeps the width it has */ }
+    send('streamlit:setFrameHeight', { height: h });
+  }
+  if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe(root);
+  window.addEventListener('load', function () { resize(); });
+  function openPanel(auto) { var wasOpen = root.classList.contains('open'); root.classList.add('open'); if (!wasOpen) popFace(); autoOpened = !!auto && !root.dataset.pinned; clearTimeout(closeTimer); resize(); }
+  function closePanel() { root.classList.remove('open'); root.dataset.pinned = ''; clearTimeout(closeTimer); resize(); }
+
+  // There is no chat in this panel: questions and answers live in the AI Assistant conversation. The panel only shows what Remi is doing.
+  function add(who, text) { if (who === 'me') $('heard').textContent = '\u201c' + text + '\u201d'; resize(); }
+  function paint() {}
+
+  // ---- speech ----
+  // Speech recognition is never the browser's own (Chrome sends audio to Google, Edge to Microsoft). The only engine is RemiOffline (offline.js):
+  // an on-device model that is present only when an administrator installed it. Without it there is no voice input, and typing still works.
+  function engine() { return window.RemiOffline && window.RemiOffline.ready ? window.RemiOffline : null; }
+  // Only voices that run on this device. Online voices (Google's, Edge's "Natural" voices) send the text of the answer to their vendor, so they
+  // are never used; with no local voice the answer is shown but not read aloud.
+  function pickVoice() { return RemiCore.bestVoice((window.speechSynthesis && speechSynthesis.getVoices()) || [], args.lang || 'en-US'); }
+  var speakDone = null; var saySeq = 0;
+  var deps = {
+    greetedAt: function () { try { return Number(sessionStorage.getItem('remi_greeted')) || -Infinity; } catch (e) { return -Infinity; } },
+    setGreetedAt: function (t) { try { sessionStorage.setItem('remi_greeted', String(t)); } catch (e) { /* private mode */ } },
+    said: function (text) { saySeq += 1; value({ kind: 'say', id: Date.now() * 1000 + saySeq % 1000, text: text }); },
+    supported: function () { return !!engine(); },
+    recognizer: function (o) { return engine().recognizer(o); },
+    speak: function (text) {
+      return new Promise(function (resolve) {
+        var v = window.speechSynthesis && text ? pickVoice() : null;
+        if (!v) return resolve(); // no voice on this device: nothing is read aloud (and nothing is sent anywhere)
+        speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 0.97; u.pitch = 1; u.volume = 1;
+        var done = function () { if (speakDone === done) speakDone = null; resolve(); };
+        speakDone = done; u.onend = done; u.onerror = done; speechSynthesis.speak(u);
+      });
+    },
+    cancelSpeech: function () { try { speechSynthesis.cancel(); } catch (e) { /* none */ } if (speakDone) speakDone(); },
+    send: function (c) { value({ kind: 'command', id: c.id, text: c.text }); },
+    onState: function (state, info) {
+      root.className = root.className.replace(/\bs-\w+\b/g, '').trim() + ' s-' + state;
+      $('st').textContent = LABEL[state] || state;
+      $('note').textContent = (info && info.note) || '';
+      $('live').textContent = '';
+      $('stop').hidden = ['greeting', 'listening', 'thinking', 'speaking'].indexOf(state) < 0;
+      $('mic').checked = state !== 'off' && state !== 'denied' && state !== 'unsupported' && state !== 'replied';
+      $('orb').title = 'Remi: ' + (LABEL[state] || state);
+      setMood(RemiAvatar.moodFor(state, info), state, info);
+      if (state === 'thinking' && info && info.text) add('me', info.text);
+      if (['greeting', 'listening', 'thinking', 'speaking', 'replied', 'denied'].indexOf(state) >= 0) openPanel(true);
+      if (state === 'idle' && autoOpened && root.classList.contains('open')) { clearTimeout(closeTimer); closeTimer = setTimeout(closePanel, 7000); }
+      resize();
+    },
+    onHeard: function (t) { $('live').textContent = t ? '“' + t + '”' : ''; },
+  };
+  // ---- the face: one in the panel, a small one on the button, both showing the same expression ----
+  var MOOD_TEXT = { idle: '', greeting: 'Hello!', listening: 'I am listening', thinking: 'Let me think\u2026', speaking: '', happy: 'Here you go', confused: 'Hmm, I did not get that', alert: 'This needs your decision', sad: 'I cannot hear you', sleep: 'Asleep: listening is off' };
+  $('avatar').innerHTML = RemiAvatar.face('a'); $('mini').innerHTML = RemiAvatar.face('m');
+  var faces = root.querySelectorAll('.face'); var calmTimer = null;
+  function setMood(mood, state, info) {
+    clearTimeout(calmTimer);
+    for (var i = 0; i < faces.length; i += 1) faces[i].setAttribute('data-mood', mood);
+    $('moodline').textContent = MOOD_TEXT[mood] || '';
+    if (mood === 'confused') calmTimer = setTimeout(function () { setMood('idle', state, info); }, 3500); // the puzzled look passes
+    if (['greeting', 'listening', 'thinking'].indexOf(state) >= 0 && !root.classList.contains('open')) popFace();
+  }
+  function popFace() { var a = $('avatar'); a.classList.remove('pop'); void a.offsetWidth; a.classList.add('pop'); }
+  var remi = new RemiCore.Remi(deps);
+
+  function setOn(on) { try { localStorage.setItem('remi_on', on ? '1' : '0'); } catch (e) { /* private mode */ } if (on) remi.start(); else remi.stop(); }
+  $('mic').addEventListener('change', function () { setOn($('mic').checked); });
+  $('orb').addEventListener('click', function () { if (root.classList.contains('open')) closePanel(); else { root.dataset.pinned = '1'; openPanel(false); } });
+  $('x').addEventListener('click', function () { if (remi.state === 'speaking') remi.stopSpeaking(); closePanel(); });
+  $('stop').addEventListener('click', function () { if (remi.state === 'speaking') remi.stopSpeaking(); else remi.abort(); });
+  $('open').addEventListener('click', function () { value({ kind: 'open_assistant', id: Date.now() }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePanel(); });
+
+  window.addEventListener('message', function (e) {
+    if (!e.data || e.data.type !== 'streamlit:render') return;
+    var a = e.data.args || {};
+    args.name = a.name || ''; args.lang = a.lang || 'en-US'; remi.name = args.name;
+    // an answer is handled once per browser session: a reload or a page change gives the component the last answer again, and it must not be read twice
+    var seen = ''; try { seen = sessionStorage.getItem('remi_spoken') || ''; } catch (err) { seen = ''; }
+    if (a.speak && a.speak.id != null && String(a.speak.id) !== String(lastSpeakId) && String(a.speak.id) !== seen) {
+      lastSpeakId = a.speak.id; try { sessionStorage.setItem('remi_spoken', String(a.speak.id)); } catch (err) { /* private mode */ }
+      remi.reply(a.speak);
+    }
+  });
+  if (location.search.indexOf('gallery') >= 0) {
+    document.body.innerHTML = '<div class="gal" id="gal"></div>';
+    RemiAvatar.MOODS.forEach(function (m, i) { var d = document.createElement('div'); d.innerHTML = '<div class="a">' + RemiAvatar.face('g' + i) + '</div>' + m; d.querySelector('svg').setAttribute('data-mood', m); document.getElementById('gal').appendChild(d); });
+    return;
+  }
+  paint();
+  if (window.speechSynthesis) speechSynthesis.getVoices();
+  $('mic').disabled = true; $('mic').parentNode.title = 'Voice listening needs the on-device speech model (not installed)';
+  send('streamlit:componentReady', { apiVersion: 1 });
+  resize();
+  var wasOn = true; try { wasOn = localStorage.getItem('remi_on') !== '0'; } catch (e) { /* private mode */ } // listening is on unless the user switched it off
+  deps.onState('off', {});
+  // The on-device model loads in the background; the mic switch is enabled once it is ready.
+  window.RemiOffline.init().then(function (ok) {
+    if (!ok) return;
+    $('mic').disabled = false; $('mic').parentNode.title = '';
+    if (wasOn) remi.start();
+  });
+  window.__remi = remi; // for tests and debugging
+})();
+</script></body></html>

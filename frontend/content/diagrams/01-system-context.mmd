@@ -1,0 +1,18 @@
+flowchart LR
+    user(["User (browser)"])
+    admin(["Admin (browser)"])
+    subgraph hub["Centromix"]
+        app["Web app<br/>UI + API"]
+    end
+    llm["Language model<br/>Anthropic, OpenAI,<br/>Circuit or any<br/>OpenAI-compatible server"]
+    mcp["MCP servers<br/>Webex, Webex Meetings, Jira,<br/>GitHub, SonarQube ..."]
+    idp["Sign-in providers<br/>Webex OAuth,<br/>Atlassian OAuth"]
+    kc["OS keychain<br/>(host)"]
+    cs["Credential store<br/>Vault (default), Conjur,<br/>built-in database"]
+    user -->|HTTPS| app
+    admin -->|HTTPS| app
+    app -->|"questions, tool results"| llm
+    app -->|"MCP over HTTP, SSE or stdio"| mcp
+    app -->|"authorization code + PKCE"| idp
+    kc -.->|"master keys, Vault keys,<br/>database password<br/>injected at start"| app
+    app -->|"credentials, TLS"| cs

@@ -1,0 +1,34 @@
+flowchart TB
+    browser(["Browser"])
+    subgraph host["Host machine"]
+        kc[("OS keychain<br/>app-secret-key, jwt-secret,<br/>vault-unseal-key, vault-root-token,<br/>vault-app-token")]
+        just["just + scripts/<br/>compose.sh, gen-certs.sh,<br/>vault-bootstrap.sh"]
+        certs[/"certs/<br/>ca (private), server (mounted)"/]
+        subgraph docker["Docker network (private)"]
+            proxy["proxy: nginx<br/>443 TLS, 80 redirect"]
+            ui["ui: Streamlit :8501"]
+            api["api: FastAPI :8000"]
+            pg[("postgres :5432")]
+            redis[("redis :6379<br/>memory only")]
+            vault[("vault :8200 TLS<br/>file storage")]
+        end
+    end
+    mcp["External MCP servers"]
+    llm["LLM provider"]
+    browser -->|"https://localhost:8443"| proxy
+    proxy -->|"/ and websocket"| ui
+    proxy -->|"/api, /healthz, /docs"| api
+    ui -->|"http, private network"| api
+    api --> pg
+    api --> redis
+    api -->|"HTTPS, verified against local CA"| vault
+    api --> mcp
+    api --> llm
+    conjur["Conjur (optional, external)"]
+    api -.->|"HTTPS, only if selected"| conjur
+    just -->|reads| kc
+    just -->|"env vars at start"| api
+    just --> certs
+    certs -.->|server cert and key| proxy
+    certs -.->|server cert and key| vault
+    certs -.->|CA cert only| api

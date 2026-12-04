@@ -1,0 +1,22 @@
+sequenceDiagram
+    actor A as Admin
+    participant UI as Streamlit
+    participant API as FastAPI
+    participant R as Redis
+    participant W as Webex OAuth
+    participant CS as Credential store
+    A->>UI: click OAuth sign-in (one click)
+    UI-->>A: opens a new popup window to /api/oauth/webex/launch
+    A->>API: GET /launch with the session cookie (SameSite Strict)
+    API->>API: check admin session, refuse cross-site requests
+    API->>R: fresh state + PKCE verifier (10 min), on every visit
+    API-->>A: 302 redirect to the provider authorize URL
+    A->>W: sign in and consent (in the popup)
+    W-->>API: redirect to /api/oauth/callback?code&state
+    API->>R: take and delete state (single use)
+    API->>W: token request (code, verifier, client id/secret)
+    W-->>API: access and refresh token
+    API->>CS: put plugin/webex (tokens, expiry)
+    API->>API: connect MCP with the new token
+    API-->>A: redirect to the app with oauth=ok
+    Note over API: before each connect the access token is refreshed if it expires within 2 minutes

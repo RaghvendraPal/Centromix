@@ -1,0 +1,3 @@
+streamlit==1.65.0  # pinned: the UI uses st.components.v1 (deprecated upstream), see docs/DESIGN.md 9.1
+httpx>=0.27
+streamlit-cookies-controller==0.0.4

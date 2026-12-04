@@ -1,0 +1,95 @@
+erDiagram
+    users ||--o{ refresh_tokens : "has sessions"
+    plugins ||--o| secret_blobs : "built-in store only"
+    plugins ||--o{ space_cursors : "tracks"
+    plugins ||--o{ summaries : "produces"
+    plugins ||--o{ webex_read_markers : "what was read"
+    users ||--o{ chat_sessions : "owns"
+    plugins ||--o{ attention_items : "found by the scan"
+    users {
+        string id PK
+        string email UK
+        string display_name
+        string password_hash "Argon2, null for SSO users"
+        string role "admin or user"
+        bool is_active
+        string auth_provider "local now, SSO later"
+        string external_id "IdP subject"
+        datetime created_at
+        datetime last_login_at
+    }
+    refresh_tokens {
+        string jti PK
+        string user_id
+        datetime expires_at
+        bool revoked
+    }
+    plugins {
+        string id PK
+        string name
+        bool enabled
+        string adapter
+        json config "no secrets"
+        json secret_names "names only"
+        json tool_overrides
+    }
+    secret_blobs {
+        string ref PK "plugin/id, setting/key, bootstrap/store"
+        text ciphertext "Fernet"
+    }
+    app_settings {
+        string key PK
+        text value "json, empty for secrets"
+        bool is_secret
+    }
+    space_cursors {
+        string plugin_id PK
+        string space_id PK
+        string last_message_id
+        string last_message_ts
+    }
+    summaries {
+        int id PK
+        string plugin_id
+        string space_id
+        text summary
+        bool mentions_me
+    }
+    chat_sessions {
+        string id PK
+        string user_id
+        string title
+        string provider "model used"
+        json messages "neutral history"
+        json pending "changes waiting for approval"
+        json routes "agents and skills per message"
+    }
+    skills {
+        string id PK "built-ins live in code"
+        string title
+        text description "what the router reads"
+        text instructions "the playbook"
+        json applies_to
+        bool enabled
+    }
+    attention_items {
+        string id PK
+        string source "jira, webex ..."
+        string kind
+        string title
+        int priority
+        string activity_at "newest first"
+        string signature "changes on new activity"
+        string status "new seen snoozed done"
+        bool active
+    }
+    attention_runs {
+        int id PK "one row: the last scan"
+        datetime finished_at
+        json summary
+    }
+    webex_read_markers {
+        string plugin_id PK
+        string space_id PK
+        string read_at
+    }

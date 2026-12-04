@@ -1,0 +1,19 @@
+flowchart TD
+    m["You send a message"] --> r{"Routing switched on?"}
+    r -->|no| all["Every tool of every integration<br/>(the older behaviour)"]
+    r -->|yes| ro["Intent router: one short model call<br/>sees your message, recent turns,<br/>the agents and the skills"]
+    ro -->|"fails or unclear"| all
+    ro -->|"no tool needed"| none["Answer directly, no tools"]
+    ro --> pick["Chosen agents and skills<br/>for example Jira agent + close issues"]
+    pick --> ctx["The model sees only those agents' tools,<br/>their instructions and the chosen playbooks"]
+    all --> loop["Tool loop (up to 10 steps)"]
+    ctx --> loop
+    loop --> rd{"Does the tool only read?"}
+    rd -->|yes| run["Runs at once"]
+    rd -->|"no, it changes data"| ap["Approval card:<br/>what will change, in plain words"]
+    ap -->|Approve| run
+    ap -->|Deny| back["The model is told it was denied"]
+    run --> loop
+    back --> loop
+    loop -->|done| ans["Answer, plus a Handled by line<br/>saved with the conversation"]
+    none --> ans

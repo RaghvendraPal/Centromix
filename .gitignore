@@ -1,0 +1,90 @@
+# ---- Secrets & credentials (never commit) ----
+certs/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+secret.key
+secrets/
+credentials*.json
+*token*.json
+service-account*.json
+.netrc
+
+# ---- Desktop app build output ----
+desktop/node_modules/
+desktop/dist/
+
+# ---- Repositories mounted for the Git MCP ----
+repos/
+
+# ---- Local operator notes ----
+VAULT.md
+
+# ---- Runtime data / local state ----
+.data/
+backend/.data/
+*.db
+*.sqlite
+*.sqlite3
+pgdata/
+*.dump
+*.sql.gz
+docker-compose.override.yml
+.claude/settings.local.json
+
+# ---- Python build & virtualenvs ----
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+build/
+dist/
+wheels/
+pip-wheel-metadata/
+.eggs/
+
+# ---- Caches & tooling output ----
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.hypothesis/
+.cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.tox/
+.nox/
+.streamlit/secrets.toml
+.ipynb_checkpoints/
+
+# ---- Node (if a stdio MCP/tooling is added) ----
+node_modules/
+npm-debug.log*
+.npm/
+
+# ---- Logs, temp ----
+*.log
+logs/
+tmp/
+*.tmp
+*.bak
+*.swp
+
+# ---- OS / IDE ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+/.jira-bridge.pid
+/.jira-bridge.log

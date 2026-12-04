@@ -1,0 +1,28 @@
+flowchart TB
+    you(["You (browser)"])
+    subgraph hub["Centromix"]
+        subgraph pages["What you see"]
+            assistant["AI Assistant<br/>chat with all your tools"]
+            attention["Attention<br/>what needs you today"]
+            ipages["Integration pages<br/>Webex spaces, mentions,<br/>meetings, Jira issues"]
+            admin["Admin<br/>integrations, skills, model,<br/>credential store, users"]
+        end
+        brain["The brain<br/>intent router, agents, skills,<br/>approval before any change"]
+        plug["Plug-in layer<br/>MCP servers added from the UI"]
+        safe["Safety<br/>sign-in and roles, HTTPS,<br/>credentials in Vault"]
+    end
+    llm["Language model<br/>Anthropic, OpenAI, Circuit, custom"]
+    tools["Your tools (MCP servers)<br/>Webex, Webex Meetings, Jira ..."]
+    you --> assistant
+    you --> attention
+    you --> ipages
+    you --> admin
+    assistant --> brain
+    attention --> brain
+    brain -->|"asks"| llm
+    brain --> plug
+    ipages --> plug
+    admin --> plug
+    plug -->|"tool calls"| tools
+    safe -.-> brain
+    safe -.-> plug

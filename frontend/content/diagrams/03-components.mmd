@@ -1,0 +1,39 @@
+flowchart LR
+    subgraph FE["Frontend (Streamlit)"]
+        nav["navigation<br/>menu = f(plugins, role)"]
+        sess["session<br/>tokens, cookie, expiry"]
+        views["pages<br/>AI Assistant, Attention, settings,<br/>users, account, how it works"]
+        fint["integration pages<br/>Webex, Jira, Meetings"]
+        apic["api_client<br/>auth header, auto refresh"]
+    end
+    subgraph BE["Backend (FastAPI)"]
+        routes["api routers<br/>auth, users, plugins, settings, llm,<br/>skills, attention, chat, credential-store"]
+        authm["auth<br/>Argon2, JWT"]
+        reg["registry<br/>plugins and menu"]
+        mgr["mcp_manager<br/>one task per MCP,<br/>reconnect and retry"]
+        agent["agent<br/>router, skills, tool loop,<br/>approval"]
+        llmp["llm providers<br/>Anthropic, OpenAI,<br/>Circuit, custom"]
+        att["attention<br/>scan loop, saved list"]
+        sstore["secret_store<br/>selection, migration"]
+        cache["cache<br/>Redis + fallback"]
+        bint["integrations<br/>webex, jira, webex_meetings<br/>(adapters, hub tools)"]
+        cstores["credential_stores<br/>vault, conjur, database"]
+    end
+    views --> apic --> routes
+    nav --> apic
+    sess --> apic
+    fint --> apic
+    routes --> authm
+    routes --> reg --> mgr
+    routes --> sstore --> cstores
+    routes --> bint --> mgr
+    routes --> agent --> mgr
+    agent --> llmp
+    agent --> bint
+    routes --> att --> bint
+    att --> llmp
+    agent --> sstore
+    llmp --> sstore
+    reg --> sstore
+    bint --> cache
+    sstore --> cache

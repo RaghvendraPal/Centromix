@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant W as session_watch fragment (every 5 s)
+    participant S as session state
+    participant API as FastAPI
+    W->>S: seconds left = refresh token exp - now
+    alt within warning window
+        W-->>W: show countdown banner, open modal once
+        alt user clicks Stay signed in
+            W->>API: POST /api/auth/extend (refresh token)
+            API-->>W: new access + refresh token, old one revoked
+            W->>S: store tokens, queue new cookie, rerun app
+        else user clicks Sign out
+            W->>API: POST /api/auth/logout
+            W->>S: clear tokens, queue cookie removal
+        end
+    else expired
+        W->>S: clear tokens, show session expired message
+    end

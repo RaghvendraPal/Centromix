@@ -1,0 +1,18 @@
+flowchart TD
+    A["Mentions page<br/>1 day, 3 days, 7 days or a date range"] --> B["list spaces (cached)"]
+    B --> C["pick the most recently active group spaces<br/>(10 to 20: fewer is gentler on Webex)"]
+    C --> D["for each space, 3 at a time:<br/>ask Webex for messages that mention me"]
+    D --> E{"Webex answering?"}
+    E -->|"circuit breaker open"| P["stop asking and say:<br/>Webex paused, wait a minute"]
+    E -->|"too slow or failed"| F["count it, keep the rest"]
+    E -->|ok| G["group by space, newest first"]
+    F --> G
+    G --> H["cards: space name, mentions, dates"]
+    S["Summaries: POST /webex/summaries"] --> T["spaces with activity after the cursor"]
+    T --> U["messages after the cursor"]
+    U --> V{"fits one prompt?"}
+    V -->|yes| W["model summary"]
+    V -->|no| X["chunk, summarise each, merge"]
+    W --> Y["save the summary, then advance the cursor"]
+    X --> Y
+    Y --> Z["cards"]

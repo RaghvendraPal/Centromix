@@ -1,0 +1,10 @@
+stateDiagram-v2
+    [*] --> SignedOut
+    SignedOut --> Active: login or register
+    Active --> Active: access token near expiry -> /auth/refresh (silent)
+    Active --> Warning: session ends in less than the warning window (default 5 min)
+    Warning --> Active: Stay signed in -> /auth/extend (new session, old revoked)
+    Warning --> SignedOut: Sign out -> /auth/logout
+    Warning --> SignedOut: ignored, session ends -> automatic sign-out
+    Active --> SignedOut: logout, password change, user disabled, role changed (revoked)
+    SignedOut --> [*]

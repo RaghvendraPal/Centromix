@@ -1,0 +1,53 @@
+classDiagram
+    class MCPServerConfig {
+        transport
+        url
+        command
+        args
+        env
+        headers
+        auth
+        tool_map
+    }
+    class Plugin {
+        id
+        name
+        enabled
+        adapter
+        config
+        secret_names
+        tool_overrides
+    }
+    class PluginRegistry {
+        list_all()
+        info(row)
+        create()
+        update()
+        set_enabled()
+        delete()
+        connect(row)
+    }
+    class MCPClientManager {
+        connect(id, config, secrets)
+        disconnect(id)
+        call_tool(id, tool, args)
+        test(config, secrets)
+        tools(id)
+    }
+    class Integration {
+        id
+        menu
+        router
+    }
+    class WebexAdapter {
+        me()
+        list_spaces()
+        get_messages()
+        send_message()
+        resolve_tool(key)
+    }
+    PluginRegistry --> Plugin
+    PluginRegistry --> MCPClientManager
+    Plugin ..> MCPServerConfig : validated as
+    Integration --> WebexAdapter : webex
+    WebexAdapter --> MCPClientManager

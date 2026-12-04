@@ -1,0 +1,31 @@
+sequenceDiagram
+    actor U as User
+    participant UI as Streamlit
+    participant API as FastAPI
+    participant PG as Postgres
+    participant R as Redis
+    U->>UI: Create account
+    UI->>API: POST /api/auth/register
+    API->>PG: count users
+    alt first user
+        API->>PG: insert user role=admin
+    else registration closed
+        API-->>UI: 403 ask an admin
+    else allow_registration on
+        API->>PG: insert user role=user
+    end
+    API-->>UI: access JWT + refresh JWT + user
+    U->>UI: Sign in
+    UI->>API: POST /api/auth/login
+    API->>R: failed-attempt counter for this email
+    alt 5 failures in 15 min
+        API-->>UI: 429 locked
+    else bad password
+        API->>R: increment counter
+        API-->>UI: 401
+    else ok
+        API->>PG: store refresh token id, update last_login
+        API-->>UI: tokens
+    end
+    UI->>UI: access token in session state, queue cookie hub_rt
+    Note over UI: On page reload the cookie is read from the request,<br/>the refresh token is exchanged for a new access token

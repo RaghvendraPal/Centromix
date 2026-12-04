@@ -1,0 +1,17 @@
+flowchart LR
+    subgraph cfg["Admin: Integrations, LLM"]
+        f["Provider and its fields<br/>(kept per provider)"] --> t["Test connection"]
+        t --> sv["Save and use"]
+    end
+    sv --> st["Settings per provider<br/>keys go to the credential store"]
+    req["A chat or summary request"] --> pick["The provider chosen<br/>(picker in the chat)"]
+    st --> pick
+    pick --> neutral["Conversation kept in one neutral format"]
+    neutral --> a1["Anthropic adapter"]
+    neutral --> a2["OpenAI and custom adapter<br/>chat completions"]
+    neutral --> a3["Circuit adapter<br/>OAuth token + api-key header"]
+    a1 --> net["HTTPS<br/>optional company CA,<br/>retry on dropped connections"]
+    a2 --> net
+    a3 --> net
+    net --> model["Language model"]
+    note["Extra tool-call data a provider sends<br/>(for example thought signatures)<br/>goes back to that provider only"] -.-> neutral

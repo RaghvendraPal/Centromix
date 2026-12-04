@@ -1,0 +1,19 @@
+sequenceDiagram
+    actor U as User
+    participant UI as Spaces page
+    participant API as GET /webex/spaces/id/messages
+    participant M as Webex MCP (search-messages)
+    U->>UI: click a space in the list
+    UI->>API: limit 26, no cursor (page size 25 plus one)
+    API->>M: roomId, max 26 (newest first)
+    M-->>API: 26 messages
+    API-->>UI: 26 messages, oldest first (cached 30 s)
+    UI->>UI: 26 returned means an older page exists: drop the oldest, show 25, enable Older
+    U->>UI: click Older
+    UI->>UI: cursor = created time of the oldest message on screen
+    UI->>API: limit 26, before = cursor
+    API->>M: roomId, max 26, before cursor
+    M-->>API: the 26 messages just below the cursor
+    API-->>UI: page 2 (no overlap, no gap)
+    U->>UI: click Refresh
+    UI->>API: limit 26, fresh = true (skips the cache), back to page 1

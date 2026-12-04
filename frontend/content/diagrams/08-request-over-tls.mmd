@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant B as Browser
+    participant N as nginx :443
+    participant U as Streamlit ui
+    participant A as FastAPI api
+    B->>N: HTTPS GET / (TLS 1.2 or 1.3)
+    N->>U: proxy (Host and X-Forwarded-Proto preserved)
+    U-->>B: page
+    B->>N: WebSocket /_stcore/stream (Upgrade)
+    N->>U: upgraded connection (long timeout)
+    U->>A: HTTP on the private network (bearer token)
+    A-->>U: JSON
+    U-->>B: rendered update over the websocket
+    B->>N: GET http://localhost:8080
+    N-->>B: 301 to https://localhost:8443
+    B->>N: OAuth callback /api/oauth/callback
+    N->>A: proxy

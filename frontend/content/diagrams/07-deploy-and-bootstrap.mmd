@@ -1,0 +1,30 @@
+sequenceDiagram
+    actor Op as Operator
+    participant J as just deploy
+    participant C as scripts/compose.sh
+    participant K as OS keychain
+    participant G as gen-certs.sh
+    participant V as vault-bootstrap.sh
+    participant D as Docker Compose
+    Op->>J: just deploy
+    J->>C: up -d --wait
+    C->>K: read app-secret-key, jwt-secret
+    K-->>C: keys (or error: run just keychain-init)
+    C->>G: ensure CA and server certificate
+    G-->>C: certs/ (created if missing or expiring)
+    C->>V: ensure Vault is ready
+    V->>D: start vault (TLS)
+    alt first run
+        V->>D: operator init (1 share)
+        V->>K: store vault-unseal-key and vault-root-token
+        V->>D: enable KV v2, write policy agentic-hub
+        V->>K: store vault-app-token (periodic, restricted)
+    end
+    opt Vault is sealed
+        V->>K: read vault-unseal-key
+        V->>D: operator unseal
+    end
+    V-->>C: ready
+    C->>K: read vault-app-token
+    C->>D: up with APP_SECRET_KEY, JWT_SECRET, VAULT_TOKEN, REQUIRE_EXTERNAL_KEYS=true
+    D-->>Op: postgres, redis, vault, api, ui, proxy healthy

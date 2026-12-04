@@ -1,0 +1,130 @@
+# All services containerized. Use the `just` recipes (see justfile).
+name: agentic-hub
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hub}
+      POSTGRES_DB: hub
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hub -d hub"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]  # cache only, no persistence
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # Default credential store: a real Vault with persistent storage. `just deploy` initializes it on first run
+  # and unseals it; its unseal key, root token and the app's token live in your OS keychain.
+  vault:
+    image: hashicorp/vault:1.17
+    # The TLS key on the host is owner-only (mode 600), so Vault's own user could not read it from the mount. At start, as root, the
+    # entrypoint copies the certificate files into a private in-memory directory owned by `vault`, then starts Vault as usual
+    # (the image adds -config=/vault/config itself; vault.hcl is mounted there). `just certs-renew` refreshes this copy.
+    command: ["sh", "-c", "cp /vault/tls-src/server.crt /vault/tls-src/server.key /vault/tls-src/ca.crt /vault/tls/ && chown vault:vault /vault/tls/* && chmod 600 /vault/tls/server.key && exec docker-entrypoint.sh server"]
+    tmpfs: ["/vault/tls"]
+    cap_add: [IPC_LOCK]
+    environment:  # used by the vault CLI inside this container (bootstrap script, healthcheck)
+      VAULT_ADDR: https://127.0.0.1:8200
+      VAULT_CACERT: /vault/tls/ca.crt
+    volumes:
+      - ./vault/vault.hcl:/vault/config/vault.hcl:ro
+      - ./certs/server:/vault/tls-src:ro
+      - vaultdata:/vault/file
+    ports: ["127.0.0.1:8200:8200"]  # UI/CLI from this machine only
+    healthcheck:  # `vault status` exits 2 when sealed (still alive) and 1 on error
+      test: ["CMD-SHELL", "vault status >/dev/null 2>&1; [ $$? -ne 1 ]"]
+      interval: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # Throwaway in-memory Vault used only by the test suite (profile "dev"). Never holds real data.
+  vault-dev:
+    image: hashicorp/vault:1.17
+    profiles: ["dev"]
+    cap_add: [IPC_LOCK]
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: dev-root-token
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+    healthcheck:
+      test: ["CMD", "vault", "status", "-address=http://127.0.0.1:8200"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: { context: ./backend, target: runtime, additional_contexts: { plugins: ./plugins } }
+    image: agentic-hub-api:local
+    # no env_file on purpose: application settings live in the UI. (Compose still reads .env for ${VAR} below.)
+    environment:
+      DATABASE_URL: postgresql+psycopg://hub:${POSTGRES_PASSWORD:-hub}@postgres:5432/hub
+      REDIS_URL: redis://redis:6379/0
+      # master keys come from the OS keychain via scripts/compose.sh (not stored in the volume)
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      REQUIRE_EXTERNAL_KEYS: ${REQUIRE_EXTERNAL_KEYS:-false}
+      # default credential store = Vault; its token comes from the OS keychain via scripts/compose.sh
+      DEFAULT_CREDENTIAL_STORE: ${DEFAULT_CREDENTIAL_STORE:-vault}
+      VAULT_ADDR: https://vault:8200
+      VAULT_CACERT: /certs/ca.crt
+      VAULT_TOKEN: ${VAULT_APP_TOKEN:-}
+      # public URLs are https (through the proxy); used for the OAuth redirect URI and post-login redirects
+      PUBLIC_API_URL: ${PUBLIC_URL:-https://${PUBLIC_HOST:-localhost}:${HTTPS_PORT:-8443}}
+      FRONTEND_URL: ${PUBLIC_URL:-https://${PUBLIC_HOST:-localhost}:${HTTPS_PORT:-8443}}
+    # no published port: reachable only through the TLS proxy (and from other containers)
+    volumes:
+      - apidata:/app/.data
+      - ./certs/server/ca.crt:/certs/ca.crt:ro  # CA that signed Vault's certificate
+      # repositories for the Git MCP (read-only by default; GIT_REPOS_MODE=rw lets it commit, GIT_REPOS_DIR picks the folder)
+      - ${GIT_REPOS_DIR:-./repos}:/repos:${GIT_REPOS_MODE:-ro}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      vault: { condition: service_healthy }
+    restart: unless-stopped
+
+  ui:
+    build: { context: ./frontend }
+    image: agentic-hub-ui:local
+    environment:
+      API_BASE_URL: http://api:8000  # server-to-server on the private Docker network
+      PUBLIC_URL: ${PUBLIC_URL:-https://${PUBLIC_HOST:-localhost}:${HTTPS_PORT:-8443}}  # marks the session cookie Secure
+    # no published port: reachable only through the TLS proxy
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  # TLS entry point: nginx (https://localhost:8443). HTTP on 8080 redirects to it.
+  proxy:
+    image: nginx:1.27-alpine
+    environment:  # substituted into proxy/nginx.conf.template at start
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      HTTPS_PORT: ${HTTPS_PORT:-8443}
+      HSTS_MAX_AGE: ${HSTS_MAX_AGE:-0}
+    volumes:
+      - ./proxy/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./certs/server:/certs:ro
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${HTTPS_PORT:-8443}:443"
+      - "${BIND_ADDR:-127.0.0.1}:${HTTP_PORT:-8080}:80"
+    depends_on:
+      api: { condition: service_healthy }
+      ui: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-check-certificate -qO- https://127.0.0.1/healthz >/dev/null"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  apidata:
+  vaultdata:

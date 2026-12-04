@@ -1,0 +1,27 @@
+# Neutral enterprise theme (navy + blue). Keep in sync with core/theme.py.
+[theme]
+base = "light"
+primaryColor = "#049FD9"            # primary accent
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F5F8"
+textColor = "#1B2733"
+font = "sans serif"
+baseRadius = "small"
+borderColor = "#D5DCE4"
+
+[theme.sidebar]
+backgroundColor = "#0D274D"         # navy
+secondaryBackgroundColor = "#14365F"
+textColor = "#EAF1F8"
+primaryColor = "#00BCEB"
+borderColor = "#27476F"
+
+[client]
+toolbarMode = "viewer"              # no Deploy button (it publishes to Streamlit Community Cloud; this app is deployed with Docker)
+
+[server]
+headless = true
+showEmailPrompt = false
+
+[browser]
+gatherUsageStats = false

@@ -1,0 +1,9 @@
+# Local testing only: mounts an on-device speech engine and model that are NOT part of this repo, so Remi can listen.
+# Put vosk.js and model.tar.gz in ~/.agentic-hub/remi-vendor, then:
+#   just up-voice     (or: COMPOSE_FILE=docker-compose.yml:docker-compose.local-voice.yml just up)
+# Full steps: docs/VOICE.md
+# Do not use in a shared deployment until the model has been approved for use.
+services:
+  ui:
+    volumes:
+      - ${HOME}/.agentic-hub/remi-vendor:/app/components/remi/vendor:ro

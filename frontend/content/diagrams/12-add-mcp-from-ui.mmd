@@ -1,0 +1,24 @@
+sequenceDiagram
+    actor A as Admin
+    participant UI as Integrations page
+    participant API as FastAPI
+    participant CS as Credential store
+    participant PG as Postgres
+    participant M as MCPClientManager
+    participant X as MCP server
+    A->>UI: pick template or custom, fill fields
+    UI->>API: POST /api/plugins/test (config, secrets)
+    API->>M: dry-run connect and list_tools
+    M->>X: initialize, list_tools
+    X-->>API: tools or error
+    API-->>UI: preview
+    A->>UI: Save and enable
+    UI->>API: POST /api/plugins
+    API->>API: validate (stdio gate, no link-local)
+    API->>CS: put plugin/ID secrets
+    API->>PG: insert plugin (config, secret_names)
+    API->>M: connect (secrets read back from the store)
+    M->>X: initialize, list_tools
+    API-->>UI: plugin info
+    UI->>API: GET /api/plugins
+    UI->>UI: menu rebuilt, chat gets the new tools on its next message

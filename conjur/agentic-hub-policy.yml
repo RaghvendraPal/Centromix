@@ -1,0 +1,28 @@
+# Example Conjur policy for Verge Central. Load it as an admin, for example:
+#     conjur policy load -b root -f conjur/agentic-hub-policy.yml
+# then read the host's API key (shown once at load, or rotate it):
+#     conjur host rotate-api-key -i agentic-hub-app
+# In the app: Integrations > Credential store > CyberArk Conjur, login = host/agentic-hub-app.
+#
+# NOTE: written from the Conjur documentation and NOT verified against a live Conjur by the app's authors.
+# Review the privileges with your Conjur administrator before loading.
+
+# The branch the app keeps its variables in (credentials become variables like agentic-hub/plugin/webex).
+- !policy
+  id: agentic-hub
+
+# The identity the app logs in as.
+- !host
+  id: agentic-hub-app
+
+# Membership in the policy's role makes the host an owner of every variable in the branch:
+# it can read, write and delete them.
+- !grant
+  role: !policy agentic-hub
+  member: !host agentic-hub-app
+
+# Needed only for "Create variables automatically": loading policy into the branch.
+- !permit
+  role: !host agentic-hub-app
+  privileges: [read, create, update]
+  resource: !policy agentic-hub

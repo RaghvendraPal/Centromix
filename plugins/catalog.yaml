@@ -1,0 +1,153 @@
+# Built-in templates shown in Settings -> Integrations -> Catalog.
+# They only pre-fill the "add MCP" form. VERIFY every URL/command against the
+# MCP server you actually use; empty fields must be filled in by the user.
+# ${NAME} placeholders are replaced with secrets entered in the UI.
+catalog:
+  - id: webex
+    name: Webex
+    icon: "💬"
+    adapter: webex
+    description: Webex Messaging MCP (spaces, messages, mentions). Needs the Webex org admin to enable it in Control Hub.
+    config:
+      transport: streamable_http
+      url: "https://mcp.webexapis.com/mcp/webex-messaging"   # from the official Webex docs
+      headers: { Authorization: "Bearer ${ACCESS_TOKEN}" }
+      auth:
+        type: oauth2          # user OAuth: needed to see YOUR spaces and mentions
+        authorize_url: "https://webexapis.com/v1/authorize"
+        token_url: "https://webexapis.com/v1/access_token"
+        client_id: ""
+        scopes: [spark:mcp, spark:messages_read, spark:messages_write, spark:rooms_read]   # spark:mcp is required to connect
+    secrets: [CLIENT_SECRET]
+
+  - id: webex_meetings
+    name: Webex Meetings
+    icon: "🎥"
+    description: >-
+      Webex Meetings MCP (schedules, participants, summaries, recordings, transcripts). It signs in with OAuth like Webex
+      Messaging, but needs its OWN sign-in (the Messaging token has no meeting permissions). Use the same Webex Integration
+      (same Client ID and secret) and enable the meeting scopes below on it at developer.webex.com. The Webex org admin must
+      enable the Meetings MCP in Control Hub.
+    config:
+      transport: streamable_http
+      url: "https://mcp.webexapis.com/mcp/webex-meeting"   # from the server's own metadata; the scopes are its required_scopes
+      headers: { Authorization: "Bearer ${ACCESS_TOKEN}" }
+      auth:
+        type: oauth2
+        authorize_url: "https://webexapis.com/v1/authorize"
+        token_url: "https://webexapis.com/v1/access_token"
+        client_id: ""
+        scopes: [spark:mcp, meeting:schedules_read, meeting:schedules_write, meeting:participants_read, meeting:summaries_read,
+                 meeting:recordings_read, meeting:transcripts_read]
+    secrets: [CLIENT_SECRET]
+
+  - id: atlassian
+    name: Jira & Confluence (OAuth)
+    icon: "🗂️"
+    description: >-
+      Atlassian's own hosted MCP server (Rovo): Jira, Confluence and more. Click "OAuth sign-in" after saving; the app
+      registers itself with Atlassian, so no Client ID or token is needed. Calls run with your own Jira permissions,
+      and your org admin controls which tools are available.
+    config:
+      transport: streamable_http
+      url: "https://mcp.atlassian.com/v2/mcp"
+      headers: { Authorization: "Bearer ${ACCESS_TOKEN}" }
+      auth:
+        type: oauth2
+        authorize_url: "https://auth.atlassian.com/authorize"
+        token_url: "https://auth.atlassian.com/oauth/token"
+        registration_url: "https://auth.atlassian.com/VCeDsk8ZHncYF1g234fKtc4lNipbBhu3/dcr/register"
+        client_id: ""
+        scopes: [read:me, offline_access, read:jira:agent-interface, write:jira:agent-interface,
+                 search:jira:agent-interface, read:confluence:agent-interface, write:confluence:agent-interface,
+                 search:confluence:agent-interface]
+    secrets: []
+
+  - id: atlassian-token
+    name: Jira & Confluence (API token)
+    icon: "🗂️"
+    description: >-
+      Atlassian's hosted MCP server using your personal API token instead of OAuth sign-in. An org admin must enable
+      API token authentication (Atlassian Administration > Rovo > Rovo MCP server > Authentication). Create a token at
+      id.atlassian.com, then fill in the two secrets below: your Atlassian email and the token itself (no encoding
+      needed). Calls run with your own Jira permissions.
+    config:
+      transport: streamable_http
+      url: "https://mcp.atlassian.com/v1/mcp"
+      headers: { Authorization: "Basic ${basic:ATLASSIAN_EMAIL:ATLASSIAN_TOKEN}" }
+    secrets: [ATLASSIAN_EMAIL, ATLASSIAN_TOKEN]
+
+  - id: jira-bridge
+    name: Jira & Confluence (full tool set)
+    icon: "🗂️"
+    description: >-
+      The full Jira and Confluence tool set (98 tools) via mcp-atlassian running on your Mac (no download, 127.0.0.1
+      only). It starts with `just deploy` and reads your API token from the OS keychain item "atlassian-api-token".
+      The server also requires your login on every request, so fill in the two secrets below: your Atlassian email and
+      your API token (no encoding needed). Works without Rovo admin settings.
+    config:
+      transport: streamable_http
+      url: "http://host.docker.internal:8765/mcp"
+      headers: { Authorization: "Basic ${basic:ATLASSIAN_EMAIL:ATLASSIAN_TOKEN}" }
+    secrets: [ATLASSIAN_EMAIL, ATLASSIAN_TOKEN]
+
+  - id: github
+    name: GitHub
+    icon: "🐙"
+    description: GitHub MCP server.
+    config:
+      transport: streamable_http
+      url: "https://api.githubcopilot.com/mcp/"
+      headers: { Authorization: "Bearer ${GITHUB_TOKEN}" }
+    secrets: [GITHUB_TOKEN]
+
+  - id: github-hub
+    name: GitHub (my repositories and pull requests)
+    icon: "🐙"
+    description: >-
+      Bundled in the hub (nothing to install, no stdio setting needed). Read-only tools to list the repositories you are part of,
+      the open pull requests you opened or took part in, the review comments on your pull requests and your own review comments on
+      other people's. One server for every GitHub: only GITHUB_API_URL changes. github.com: https://api.github.com. Cisco GitHub
+      Enterprise: https://wwwin-github.cisco.com/api/v3. Any other Enterprise Server: https://<host>/api/v3. GITHUB_TOKEN is a
+      personal access token issued by THAT GitHub (repo read access; authorise it for SSO). It is stored in the credential store
+      (Vault by default), never in the database or a file.
+    config:
+      transport: stdio
+      command: "python"
+      args: ["-m", "app.hub_mcp.github"]
+      env: { GITHUB_TOKEN: "${GITHUB_TOKEN}", GITHUB_API_URL: "https://api.github.com" }   # Enterprise: https://<host>/api/v3
+    secrets: [GITHUB_TOKEN]
+
+  - id: git
+    name: Git
+    icon: "🌿"
+    description: >-
+      Local Git MCP (mcp-server-git, stdio): status, diff, log, branches, commits for ONE repository on the machine that runs
+      the API. mcp-server-git is built into the API image and your repositories are mounted at /repos (host folder ./repos, see GIT_REPOS_DIR).
+      Turn on Settings -> General -> "Allow stdio MCPs from the UI" first, then set the repository path below (for example /repos/my-project).
+      The mount is read-only unless GIT_REPOS_MODE=rw.
+      This is local Git only. For GitHub issues and pull requests use the GitHub template.
+    config:
+      transport: stdio
+      command: "mcp-server-git"
+      args: ["--repository", ""]      # absolute path of the repository, for example /repos/my-project
+      env: {}
+    secrets: []
+
+  - id: sonarqube
+    name: SonarQube
+    icon: "🛡️"
+    description: SonarQube MCP (stdio; requires ALLOW_STDIO_FROM_UI=true).
+    config:
+      transport: stdio
+      command: ""
+      args: []
+      env: { SONARQUBE_TOKEN: "${SONARQUBE_TOKEN}", SONARQUBE_URL: "" }
+    secrets: [SONARQUBE_TOKEN]
+
+  - id: email
+    name: Email
+    icon: "✉️"
+    description: Email MCP (IMAP/SMTP or Graph/Gmail based).
+    config: { transport: streamable_http, url: "", headers: {} }
+    secrets: []

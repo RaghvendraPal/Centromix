@@ -1,0 +1,17 @@
+flowchart LR
+    subgraph keychain["OS keychain (host)"]
+        k1["app-secret-key"]
+        k2["jwt-secret"]
+        k3["vault-unseal-key"]
+        k4["vault-root-token"]
+        k5["vault-app-token"]
+    end
+    k1 -->|env| api["api"]
+    k2 -->|env| api
+    k5 -->|env VAULT_TOKEN| api
+    k3 -->|vault-unseal.sh| vault["vault"]
+    k4 -->|admin and rotation only| vault
+    api -->|encrypts built-in blobs| pg[("postgres")]
+    api -->|signs login tokens| jwt["JWTs"]
+    api -->|"reads and writes credentials"| vault
+    api -->|"renew-self every 6 h"| vault

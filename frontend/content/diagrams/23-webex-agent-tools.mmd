@@ -1,0 +1,11 @@
+flowchart LR
+    q["Your question"] --> a{"Which hub tool?"}
+    a -->|"summarise a named space for N days"| f["find_space<br/>match the name"]
+    f --> r["read_space<br/>newest first until the start of the period"]
+    a -->|"what is unread, by sender"| un["unread<br/>spaces newer than this hub's<br/>read marker"]
+    un --> mk["mark_read<br/>after summarising"]
+    a -->|"what needs my attention"| at["attention<br/>mentions (Webex searches for me),<br/>direct messages waiting,<br/>threads waiting on you"]
+    r --> sum["The model summarises"]
+    un --> sum
+    at --> sum
+    why["Why hub tools: Webex has no read state,<br/>cannot filter by date and does not say who you are"] -.-> a

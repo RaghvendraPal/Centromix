@@ -1,0 +1,26 @@
+sequenceDiagram
+    actor U as You
+    participant UI as AI Assistant page
+    participant API as POST /api/chat/sessions/id/send
+    participant AG as Agent
+    participant L as Language model
+    participant M as MCP manager
+    U->>UI: message (shown at once, with Thinking...)
+    UI->>API: message + the model you picked
+    API->>AG: history from the saved conversation
+    AG->>L: route: which agents and skills? (short call)
+    AG->>AG: tools = chosen agents' tools (MCP + hub tools)
+    loop up to 10 steps
+        AG->>L: messages + tools + playbooks
+        L-->>AG: text or tool calls
+        alt every call only reads
+            AG->>M: call_tool (timeout, result truncated)
+            M-->>AG: result (treated as untrusted data)
+        else some call changes data
+            AG-->>UI: approval card: plain-language title and every value
+            U->>UI: Approve or Deny
+            UI->>API: approve true or false
+        end
+    end
+    AG-->>API: final answer, route, updated history
+    API-->>UI: saved in the conversation list (newest first)

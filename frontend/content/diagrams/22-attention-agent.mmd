@@ -1,0 +1,18 @@
+flowchart TD
+    t["Timers per source: Jira, GitHub and meetings about every 3 minutes (a small check first),<br/>Webex messaging about every 10 minutes<br/>(quiet hours respected, can be switched off)"] --> s["Scan the connected integrations"]
+    s --> j["Jira collector<br/>assigned, due soon or overdue,<br/>flagged, watched and updated"]
+    s --> g["GitHub collector<br/>reviews waiting on me,<br/>feedback on my pull requests,<br/>replies to my review comments"]
+    s --> w["Webex collector<br/>mentions, direct messages waiting,<br/>threads waiting on you"]
+    j --> u["Merge into the saved list"]
+    w --> u
+    g --> u
+    u --> n["new / seen"]
+    u --> d["done or snoozed:<br/>hidden until there is new activity"]
+    u --> gone["cause gone: removed from the list"]
+    u --> ai["Optional: the model writes a one-line reason<br/>for new items (one batched call)"]
+    n --> pg["Attention page and the<br/>panel on the assistant's start screen"]
+    n --> nf["Notification feed (new items only,<br/>never on a source's first scan)"]
+    nf --> dk["Desktop app: native notification + dock badge"]
+    nf --> br["Browser: toast + bell + count in the tab title"]
+    n --> chat["AI Assistant answers what needs my attention<br/>from the same list"]
+    fail["A source fails or Webex pauses us"] -.-> keep["Its older items are kept<br/>and the next scan tries again"]
