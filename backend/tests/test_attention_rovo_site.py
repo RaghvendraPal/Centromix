@@ -43,3 +43,34 @@ def test_rovo_without_site_reports_how_to_configure_it():
     with pytest.raises(RuntimeError, match="Jira site URL or cloud ID"):
         asyncio.run(collectors.collect_jira(SimpleNamespace(id="rovo-test", config={}), mgr))
     assert not mgr.calls
+
+
+def test_rovo_nested_issues_are_read_and_change_probe_does_not_reuse_stale_data():
+    class NestedManager(JiraManager):
+        async def call_tool(self, plugin_id, tool, args):
+            self.calls.append(args)
+            summary = "Updated" if len(self.calls) > 5 else "Original"
+            return {"is_error": False, "json": {"data": {"issues": [
+                {"key": "TEST-1", "fields": {"summary": summary, "status": {"name": "Open"},
+                                                   "priority": {"name": "High"}}}
+            ]}}}
+
+    collectors.reset_caches()
+    mgr = NestedManager()
+    row = SimpleNamespace(id="nested-test", config={"jira_cloud_id": "https://example.atlassian.net"})
+    assert asyncio.run(collectors.collect_jira(row, mgr))[0]["title"] == "TEST-1 Original"
+    assert asyncio.run(collectors.collect_jira(row, mgr))[0]["title"] == "TEST-1 Updated"
+    assert len(mgr.calls) == 9
+    collectors.reset_caches()
+
+
+@pytest.mark.parametrize("payload", [None, {}, {"data": {}}, {"data": {"issues": None}}])
+def test_invalid_jira_response_is_reported_instead_of_empty_success(payload):
+    class InvalidManager(JiraManager):
+        async def call_tool(self, plugin_id, tool, args):
+            return {"is_error": False, "json": payload}
+
+    collectors.reset_caches()
+    with pytest.raises(RuntimeError, match="unrecognized Jira search response"):
+        asyncio.run(collectors.collect_jira(
+            SimpleNamespace(id="invalid-test", config={"jira_cloud_id": "https://example.atlassian.net"}), InvalidManager()))

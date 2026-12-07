@@ -1,4 +1,5 @@
 """Focus View: pinned Atlassian work, current Attention items, and on-demand briefings."""
+import json
 from urllib.parse import quote, urlparse
 
 import streamlit as st
@@ -7,6 +8,10 @@ from core import api_client as api
 from views import attention
 
 TOOLS = {"project": "getVisibleJiraProjects", "space": "getConfluenceSpaces"}
+DISCOVERY = {
+    "project": ("listJiraProjects", "list Jira projects", "maxResults"),
+    "space": ("listConfluenceSpaces", "list Confluence spaces", "limit"),
+}
 
 
 def _items(payload):
@@ -16,25 +21,56 @@ def _items(payload):
         for key in ("values", "results", "projects", "spaces"):
             if isinstance(payload.get(key), list):
                 return payload[key]
+        if "data" in payload:
+            return _items(payload["data"])
     raise ValueError("The Atlassian server returned an unrecognized list format.")
 
 
-def _list(plugin, kind, site):
+def _call(plugin, name, args, approved):
+    try:
+        res = api.post(f"/api/plugins/{plugin['id']}/tools/{name}/call", {"args": args, "confirm": approved})
+    except api.ApiError as e:
+        if e.status == 409 and isinstance(e.detail, dict) and e.detail.get("needs_confirmation"):
+            raise ValueError(f"{name} requires confirmation. Approve the read calls below and load again.") from e
+        raise
+    if res["is_error"]:
+        raise ValueError(f"Atlassian returned an error: {res['text'][:300]}")
+    if name == "discover" and res["json"] is None:
+        text = res["text"].lstrip()
+        try:
+            payload, end = json.JSONDecoder().raw_decode(text)
+        except ValueError as e:
+            raise ValueError("Atlassian discover returned an unrecognized response format.") from e
+        trailing = text[end:].strip()
+        if trailing and not trailing.lower().startswith("also matched"):
+            raise ValueError("Atlassian discover returned unexpected text after its response.")
+        return payload
+    return res["json"]
+
+
+def _list(plugin, kind, site, approved=False):
     tools = api.get(f"/api/plugins/{plugin['id']}/tools")
     name = TOOLS[kind]
     tool = next((t for t in tools if t["name"] == name), None)
-    if not tool:
-        raise ValueError(f"This MCP server does not offer {name}.")
-    properties = tool.get("input_schema", {}).get("properties", {})
-    args = {"cloudId": site}
-    for key in ("maxResults", "limit"):
-        if key in properties:
-            args[key] = 100
-            break
-    res = api.post(f"/api/plugins/{plugin['id']}/tools/{name}/call", {"args": args, "confirm": False})
-    if res["is_error"]:
-        raise ValueError(f"Atlassian returned an error: {res['text'][:300]}")
-    rows = _items(res["json"])
+    if tool:
+        properties = tool.get("input_schema", {}).get("properties", {})
+        args = {"cloudId": site}
+        for key in ("maxResults", "limit"):
+            if key in properties:
+                args[key] = 100
+                break
+        rows = _items(_call(plugin, name, args, approved))
+    else:
+        available = {t["name"] for t in tools if t.get("enabled", True)}
+        if not {"discover", "executeRead"}.issubset(available):
+            raise ValueError(f"This MCP server does not offer {name} or the discover and executeRead tools.")
+        operation, query, limit_key = DISCOVERY[kind]
+        results = _items(_call(plugin, "discover", {"query": query}, approved))
+        if not any(isinstance(item, dict) and item.get("name") == operation
+                   and item.get("executeTool") == "executeRead" for item in results):
+            raise ValueError(f"Atlassian did not advertise the read operation {operation}.")
+        args = {"name": operation, "cloudId": site, "inputs": {limit_key: 100}}
+        rows = _items(_call(plugin, "executeRead", args, approved))
     return [{"kind": kind, "key": str(row["key"]), "name": str(row.get("name") or row["key"]),
              "plugin_id": plugin["id"], "site": site}
             for row in rows if isinstance(row, dict) and row.get("key")]
@@ -90,11 +126,14 @@ def projects():
     if not site:
         st.warning("Set Jira site URL or cloud ID for Attention in this integration's settings first.")
         return
+    approved = st.checkbox("Approve the read-only tool calls needed to load projects and spaces",
+                           key=f"focus-read-approval-{plugin['id']}",
+                           help="Tools requiring confirmation cannot run without approval. Uncheck to withdraw approval.")
     if st.button("Load projects and spaces"):
         found, errors = [], []
         for kind in TOOLS:
             try:
-                found.extend(_list(plugin, kind, site))
+                found.extend(_list(plugin, kind, site, approved))
             except (api.ApiError, ValueError) as e:
                 errors.append(f"{kind.title()}: {getattr(e, 'detail', str(e))}")
         st.session_state["focus_results"] = {"user_id": user["id"], "plugin_id": plugin["id"], "site": site, "items": found, "errors": errors}

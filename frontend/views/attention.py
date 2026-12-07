@@ -83,10 +83,10 @@ def level(priority: int) -> tuple[str, str]:
     return ("Urgent", "att-hi") if priority >= 75 else ("Important", "att-mid") if priority >= 50 else ("FYI", "att-lo")
 
 
-def source_names() -> dict[str, str]:
-    """Integration id -> the name the admin gave it, without a trailing "(...)" note: "GitHub (my repositories and pull requests)" -> "GitHub"."""
+def source_names(*, full: bool = False) -> dict[str, str]:
+    """Integration id -> display name, optionally keeping the connection's suffix."""
     try:
-        return {p["id"]: p["name"].split(" (")[0].strip() or p["name"] for p in api.get("/api/plugins")}
+        return {p["id"]: p["name"] if full else p["name"].split(" (")[0].strip() or p["name"] for p in api.get("/api/plugins")}
     except Exception:  # noqa: BLE001  the page still works with the ids
         return {}
 
@@ -186,10 +186,11 @@ def render():
     if not status["enabled"]:
         st.info("The background scan is switched off. Turn it on under Admin → Integrations → General (Attention agent).")
     st.caption(f"What needs you across your connected tools · last scan {ago(status['last_finished'])} · every {status['interval_minutes']} min")
-    names = source_names()
+    full_names = source_names(full=True)
+    names = {sid: name.split(" (")[0].strip() or name for sid, name in full_names.items()}
     failed = {k: v["error"] for k, v in (status["summary"] or {}).items() if "error" in v}
     if failed:
-        st.warning("Some sources could not be scanned and keep their last results: " + "; ".join(f"{source_label(k, names)} ({v})" for k, v in failed.items()))
+        st.warning("Some sources could not be scanned and keep their last results: " + "; ".join(f"{source_label(k, full_names)} [{k}] ({v})" for k, v in failed.items()))
 
     items = api.get("/api/attention")
     sources = sorted({i["source"] for i in items})

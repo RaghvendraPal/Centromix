@@ -51,6 +51,16 @@ def jira_tool(mgr, plugin_id: str) -> str | None:
     return next((n for n in ("jira_search", "searchJiraIssuesUsingJql") if n in names), None)
 
 
+def _jira_issues(payload):
+    if isinstance(payload, dict):
+        if isinstance(payload.get("issues"), list):
+            return payload["issues"]
+        data = payload.get("data")
+        if isinstance(data, dict) and isinstance(data.get("issues"), list):
+            return data["issues"]
+    raise RuntimeError("unrecognized Jira search response: expected an issues list")
+
+
 async def collect_jira(row, mgr) -> list[dict]:
     tool = jira_tool(mgr, row.id)
     if not tool:
@@ -67,7 +77,7 @@ async def collect_jira(row, mgr) -> list[dict]:
         jql = f"(assignee = currentUser() OR watcher = currentUser() OR reporter = currentUser()) AND updated >= -{minutes}m"
         args = {"jql": jql, "limit": 1, "fields": "updated"} if tool == "jira_search" else {"cloudId": cloud_id, "jql": jql, "maxResults": 1}
         res = await mgr.call_tool(row.id, tool, args)
-        if not res["is_error"] and not (res["json"] if isinstance(res["json"], dict) else {}).get("issues"):
+        if not res["is_error"] and not _jira_issues(res["json"]):
             return _reuse(cache_id)
     merged: dict[str, dict] = {}
     for kind, jql, limit in JIRA_QUERIES:
@@ -75,8 +85,7 @@ async def collect_jira(row, mgr) -> list[dict]:
         res = await mgr.call_tool(row.id, tool, args)
         if res["is_error"]:
             raise RuntimeError(res["text"][:200])
-        payload = res["json"] if isinstance(res["json"], dict) else {}
-        for issue in payload.get("issues", []):
+        for issue in _jira_issues(res["json"]):
             key = issue.get("key")
             if not key:
                 continue

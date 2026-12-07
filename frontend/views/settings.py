@@ -102,9 +102,10 @@ def _installed(plugins):
             over, g_secrets = _guided(p["config"], p["id"])
             if urlparse(p["config"].get("url", "")).hostname == "mcp.atlassian.com":
                 over["jira_cloud_id"] = st.text_input(
-                    "Jira site URL or cloud ID for Attention", p["config"].get("jira_cloud_id", ""),
+                    "Jira site URL or cloud ID for Attention and chat", p["config"].get("jira_cloud_id", ""),
                     key=f"jira-cloud-{p['id']}",
-                    help="For example https://your-site.atlassian.net. The Attention scan uses this one Jira site.")
+                    help="For example https://your-site.atlassian.net. Attention scans use this site. Chat supplies it locally "
+                         "when an Atlassian tool needs cloudId and the assistant omits it; an explicit cloudId takes precedence.")
             now = p["config"].get("model_data", "strict")
             label = st.selectbox("What the language model may see of this integration's content", list(MODEL_DATA), index=list(MODEL_DATA.values()).index(now) if now in MODEL_DATA.values() else 0,
                                  key=f"md-{p['id']}", help="Secrets, SSH keys and credential-looking values are always masked. Strict (default) also masks emails and phone numbers. "

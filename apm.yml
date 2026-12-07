@@ -1,0 +1,7 @@
+name: centromix
+version: 0.1.0
+description: Centromix specialist agents and skills for connected work tools.
+includes: auto
+dependencies:
+  apm: []
+  mcp: []

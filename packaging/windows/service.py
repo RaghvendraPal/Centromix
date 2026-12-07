@@ -24,6 +24,7 @@ def _configure_environment() -> Path:
     os.environ["PUBLIC_API_URL"] = "http://127.0.0.1:8000"
     os.environ["FRONTEND_URL"] = "http://127.0.0.1:8501"
     os.environ["PLUGIN_CATALOG"] = str(bundle_dir / "plugins" / "catalog.yaml")
+    os.environ["CENTROMIX_APM_DIR"] = str(bundle_dir / ".apm")
     os.environ["STREAMLIT_BROWSER_GATHER_USAGE_STATS"] = "false"
     os.environ["STREAMLIT_SERVER_HEADLESS"] = "true"
     os.environ["STREAMLIT_GLOBAL_DEVELOPMENT_MODE"] = "false"

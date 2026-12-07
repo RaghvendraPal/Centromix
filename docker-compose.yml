@@ -61,7 +61,7 @@ services:
       retries: 20
 
   api:
-    build: { context: ./backend, target: runtime, additional_contexts: { plugins: ./plugins } }
+    build: { context: ./backend, target: runtime, additional_contexts: { plugins: ./plugins, apm: ./.apm } }
     image: agentic-hub-api:local
     # no env_file on purpose: application settings live in the UI. (Compose still reads .env for ${VAR} below.)
     environment:

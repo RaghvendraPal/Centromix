@@ -52,6 +52,7 @@ pip-wheel-metadata/
 .eggs/
 
 # ---- Caches & tooling output ----
+apm_modules/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/

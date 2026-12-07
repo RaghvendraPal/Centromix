@@ -23,6 +23,7 @@ def data_tree(source: Path, destination: str):
 datas = streamlit_datas + cookies_datas + data_tree(root / "backend" / "app", "backend/app")
 datas += data_tree(root / "frontend", "frontend")
 datas += data_tree(root / "plugins", "plugins")
+datas += data_tree(root / ".apm", ".apm")
 
 a = Analysis(
     [str(root / "packaging" / "windows" / "service.py")],

@@ -130,6 +130,30 @@ class AttentionPage(unittest.TestCase):
         at.button(key="att_scan").click().run()
         self.assertEqual(posts(at)[-1][1], "/api/attention/scan")
 
+    def test_scan_failures_identify_connections_without_blaming_successful_oauth(self):
+        error = 'RuntimeError: {"error":true,"message":"You don\'t have permission to connect via API token."}'
+        at = run(
+            plugins_override=[
+                {"id": "legacy", "name": "Jira & Confluence"},
+                {"id": "atlassian-token", "name": "Jira & Confluence (API token)"},
+                {"id": "atlassian", "name": "Jira & Confluence (OAuth)"},
+            ],
+            status_override={"summary": {
+                "legacy": {"error": error},
+                "atlassian-token": {"error": error},
+                "atlassian": {"found": 0},
+            }},
+        )
+        warning = at.warning[0].value
+        self.assertIn("Jira & Confluence [legacy]", warning)
+        self.assertIn("Jira & Confluence (API token) [atlassian-token]", warning)
+        self.assertNotIn("OAuth", warning)
+        self.assertIn(error, warning)
+
+    def test_scan_failures_keep_the_id_when_the_integration_name_is_unavailable(self):
+        at = run(status_override={"summary": {"removed-source": {"error": "permission denied"}}})
+        self.assertIn("Removed Source [removed-source] (permission denied)", at.warning[0].value)
+
     def test_buttons_ask_the_assistant_the_right_thing_for_jira_and_webex(self):
         from importlib import import_module
         import sys

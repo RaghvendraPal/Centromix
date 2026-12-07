@@ -33,7 +33,7 @@ def fake_get(path, **p):
     if path == "/api/attention/status":
         return status()
     if path == "/api/plugins":
-        return [{"id": "jira-bridge", "name": "Jira & Confluence (full tool set)"}, {"id": "webex", "name": "Webex"}]
+        return st.session_state.get("plugins_override", [{"id": "jira-bridge", "name": "Jira & Confluence (full tool set)"}, {"id": "webex", "name": "Webex"}])
     return sorted(st.session_state["items"], key=lambda i: i["activity_at"], reverse=True)  # like the API: newest activity first
 
 

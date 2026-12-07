@@ -127,6 +127,42 @@ visible in the chat and the skills are editable under **Admin -> Integrations ->
 (interval, quiet hours, AI wording) are under **General**. Webex needs the user's address for "waiting for your reply": it is
 inferred, or set `agent.my_emails` in the Webex integration's Advanced config JSON.
 
+Scan warnings identify each failed integration by its full installed name and ID; cards and source filters keep shorter
+names. A connection marked **ready** has initialized MCP and listed tools, but individual tool calls can still be denied.
+If Atlassian reports "You don't have permission to connect via API token", disable unused token-based Jira connections
+under **Admin -> Integrations -> Installed** and keep the authorized OAuth connection, then click **Scan now**. Signing in
+with OAuth does not change other installed connections. Alternatively, ask the Atlassian organization admin to enable
+Rovo MCP API-token authentication. See [Atlassian's authentication guide](https://developer.atlassian.com/cloud/rovo-mcp/guides/configuring-authentication-via-api-token/).
+
+For hosted Atlassian MCP connections, **Jira site URL or cloud ID for Attention and chat** also supplies chat tools'
+`cloudId` locally when the assistant omits it. The model sees that a configured default is available, not the site value.
+An explicitly supplied `cloudId` takes precedence. Issue summaries should use Jira MCP tools directly rather than fetch
+browser `/browse/` URLs or require resource discovery for the configured site. This does not grant additional permissions;
+the OAuth account must still have access to the site and issue.
+
+### APM package and hackathon submission
+
+An **agent** is a specialist with a role, instructions and tools (for example the Jira agent). A **skill** is a reusable
+playbook for a particular request (for example finding issues needing attention). MCP servers supply the tools and data;
+the package does not itself connect to Jira or Webex.
+
+The root `apm.yml` and `.apm/` are the source package. `.apm/agents/` contains the five specialist presets plus the
+generic integration agent; `.apm/skills/` contains the 17 existing built-in playbooks. Centromix reads these files on
+startup; edits require restarting the backend, or rebuilding the Windows installer for a packaged installation. The
+Windows installer bundles the files. A missing or malformed required definition fails startup rather than silently
+discarding a built-in. Keep the existing IDs and `centromix-*` metadata: they support routing and compatibility with
+existing database overrides. Adding a new agent to the runtime also requires registering its routing match in
+`backend/app/core/agents.py`. The Skills UI's database overrides and custom skills are separate from these files and
+still take precedence; they are not automatically exported to APM.
+
+For distribution, install [APM on Windows](https://microsoft.github.io/apm/getting-started/installation/), then run
+`apm install --target copilot` and `apm audit` from the repository root. Review generated files and commit `apm.yml`,
+`.apm/`, and `apm.lock.yaml` when generated. Push the repository and a version-matching Git tag; consumers can install
+`OWNER/REPOSITORY#v0.1.0`. APM output for other assistants provides instructions only: Centromix-specific tool names
+such as `hub_webex_*` require compatible tools in that environment. APM does not install Centromix, its MCP connections
+or credentials. Do not commit credentials, user data or customer issue content. Follow the actual hackathon rules if
+they specify a different submission format.
+
 ## Jira Issues page
 With the Jira tool set connected (for example *Jira & Confluence (full tool set)*), admins get **Issues** and **Assigned** in that
 integration's side menu. Issues shows every view (assigned, watching, reported, recently updated, custom JQL) with a switcher, a

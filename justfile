@@ -55,7 +55,7 @@ restart:
 # run backend tests in a container (integration tests use a throwaway Postgres DB + Redis db 15)
 test:
     {{compose}} --profile dev up -d --wait postgres redis vault-dev
-    docker build --target test --build-context plugins=plugins -t agentic-hub-api:test backend
+    docker build --target test --build-context plugins=plugins --build-context apm=.apm -t agentic-hub-api:test backend
     @bash -c 'source scripts/keychain.sh; export POSTGRES_PASSWORD="$(kc_get postgres-password)"; docker run --rm --network agentic-hub_default -e TEST_VAULT_ADDR=http://vault-dev:8200 -e POSTGRES_PASSWORD agentic-hub-api:test'
 
 # check compose file, container health, HTTPS endpoints, TLS setup, Postgres/Redis/Vault
